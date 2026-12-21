@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+storage/
+backend/storage/
+.DS_Store
+.vite/
+frontend/dev-dist/
+*.tsbuildinfo
+tests/**/*.js
+tests/**/*.js.map
+backend/storage-e2e/

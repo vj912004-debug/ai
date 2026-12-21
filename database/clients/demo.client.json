@@ -1,0 +1,66 @@
+{
+  "slug": "demo",
+  "name": "Demo Precision Engineering (sample data)",
+  "config": {
+    "companyName": "Demo Precision Engineering",
+    "timezone": "Asia/Kolkata",
+    "currency": "INR",
+    "promptContext": "Manufacturing job shop (CNC machining). Jobs are tracked as production jobs; each job has processing sheets per operation. Quantities are in pieces unless stated.",
+    "dataSources": {
+      "erp": {
+        "type": "postgres",
+        "label": "Demo ERP (PostgreSQL)",
+        "connectionStringEnv": "DEMO_ERP_DATABASE_URL",
+        "schema": "sample_erp",
+        "statementTimeoutMs": 10000
+      }
+    },
+    "entities": {
+      "production_jobs": {
+        "table": "production_jobs",
+        "values": {
+          "status": {
+            "pending": ["PENDING"],
+            "in_progress": ["IN_PROGRESS"],
+            "completed": ["COMPLETED"],
+            "on_hold": ["ON_HOLD"],
+            "cancelled": ["CANCELLED"]
+          }
+        }
+      },
+      "processing_sheets": { "table": "processing_sheets" },
+      "inventory_items": { "table": "inventory_items" },
+      "purchase_orders": { "table": "purchase_orders" },
+      "purchase_order_items": { "table": "purchase_order_items" },
+      "sales_orders": { "table": "sales_orders" },
+      "opportunities": { "table": "opportunities" },
+      "leads": { "table": "leads" },
+      "customers": {
+        "table": "customer_master",
+        "columns": {
+          "id": "cust_id",
+          "code": "cust_code",
+          "name": "cust_name",
+          "email": "email_id",
+          "phone": "mobile",
+          "owner": "account_mgr",
+          "created_at": "created_on"
+        }
+      },
+      "invoices": { "table": "invoices" },
+      "follow_ups": { "table": "follow_ups" }
+    },
+    "domains": {
+      "production": { "type": "mapped", "dataSource": "erp" },
+      "processing": { "type": "mapped", "dataSource": "erp" },
+      "inventory": { "type": "mapped", "dataSource": "erp" },
+      "purchase": { "type": "mapped", "dataSource": "erp" },
+      "sales": { "type": "mapped", "dataSource": "erp" },
+      "customers": { "type": "mapped", "dataSource": "erp" },
+      "accounts": { "type": "mapped", "dataSource": "erp" }
+    },
+    "rolePermissions": {
+      "plant_head": ["ai.*", "erp.*", "crm.customers.read"]
+    }
+  }
+}

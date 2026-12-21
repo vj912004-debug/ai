@@ -1,0 +1,43 @@
+{
+  "slug": "globex",
+  "name": "Globex Manufacturing",
+  "config": {
+    "timezone": "Asia/Dubai",
+    "currency": "AED",
+    "dataSources": {
+      "erpApi": {
+        "type": "rest",
+        "label": "Globex ERP API",
+        "baseUrl": "https://erp.globex.example.com/api/v1",
+        "headers": { "X-Api-Key": { "env": "GLOBEX_ERP_API_KEY" } },
+        "forwardUserJwt": false,
+        "timeoutMs": 20000
+      }
+    },
+    "entities": {
+      "sales_orders": {
+        "path": "/sales/orders",
+        "dataPath": "data",
+        "columns": { "order_no": "number", "customer_name": "customerName", "order_date": "date", "total_amount": "grandTotal" },
+        "filterParams": { "order_date:gte": "fromDate", "order_date:lte": "toDate" }
+      },
+      "invoices": {
+        "path": "/accounts/invoices",
+        "dataPath": "data",
+        "columns": { "invoice_no": "number", "customer_name": "customerName", "invoice_date": "date", "due_date": "dueDate", "amount": "total", "paid_amount": "paid" },
+        "values": { "status": { "unpaid": ["OPEN"], "partially_paid": ["PARTIAL"], "paid": ["PAID"], "cancelled": ["VOID"] } }
+      }
+    },
+    "domains": {
+      "sales": { "type": "mapped", "dataSource": "erpApi" },
+      "accounts": { "type": "mapped", "dataSource": "erpApi" },
+      "documents": {
+        "type": "rest",
+        "baseUrl": "https://erp.globex.example.com/api/v1",
+        "listPath": "/dms/documents",
+        "downloadPath": "/dms/documents/{id}/file",
+        "headers": { "X-Api-Key": { "env": "GLOBEX_ERP_API_KEY" } }
+      }
+    }
+  }
+}

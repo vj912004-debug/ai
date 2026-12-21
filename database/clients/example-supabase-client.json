@@ -1,0 +1,53 @@
+{
+  "slug": "acme",
+  "name": "ACME Industries",
+  "config": {
+    "companyName": "ACME Industries Pvt Ltd",
+    "timezone": "Asia/Kolkata",
+    "currency": "INR",
+    "dataSources": {
+      "portal": {
+        "type": "supabase",
+        "label": "ACME Portal (Supabase)",
+        "urlEnv": "ACME_SUPABASE_URL",
+        "anonKeyEnv": "ACME_SUPABASE_ANON_KEY",
+        "schema": "public",
+        "forwardUserJwt": true
+      }
+    },
+    "entities": {
+      "production_jobs": {
+        "table": "work_orders",
+        "columns": {
+          "job_no": "wo_number",
+          "product": "item_name",
+          "customer_name": "customer",
+          "machine": "machine_code",
+          "engineer": "assigned_to",
+          "quantity": "qty",
+          "completed_quantity": "qty_done",
+          "start_date": "planned_start",
+          "due_date": "planned_end",
+          "completed_at": "closed_on"
+        },
+        "values": { "status": { "pending": ["Open"], "in_progress": ["WIP"], "completed": ["Closed"], "on_hold": ["Hold"], "cancelled": ["Cancelled"] } }
+      },
+      "inventory_items": {
+        "table": "stock_view",
+        "columns": { "sku": "item_code", "name": "item_name", "quantity": "on_hand", "reorder_level": "min_qty", "location": null }
+      }
+    },
+    "domains": {
+      "production": { "type": "mapped", "dataSource": "portal" },
+      "inventory": { "type": "mapped", "dataSource": "portal" }
+    },
+    "jwt": {
+      "secretEnv": "ACME_SUPABASE_JWT_SECRET",
+      "permissionsClaim": "app_metadata.ai_permissions",
+      "roleClaim": "app_metadata.role"
+    },
+    "rolePermissions": {
+      "supervisor": ["ai.chat", "ai.reports", "erp.production.read", "erp.inventory.read"]
+    }
+  }
+}
