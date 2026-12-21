@@ -117,7 +117,41 @@ export class AuthService {
     return expandPermissions(direct, roles.length ? roles : ['viewer'], client.config.rolePermissions);
   }
 
+  /**
+   * End-user token issued by a CLIENT's own identity provider (its Supabase project or
+   * portal), sent directly by the browser with x-client-id - e.g. the embedded UI.
+   * Verified with the client's `jwt` config; permissions come from the token's roles/claims.
+   */
+  private async fromClientJwt(client: ClientRecord, token: string, requestId: string): Promise<RequestContext> {
+    const jwtCfg = client.config.jwt!;
+    const secret = jwtCfg.secretEnv ? process.env[jwtCfg.secretEnv] : undefined;
+    const claims = (await verifyJwt(token, { secret, jwksUrl: jwtCfg.jwksUrl, issuer: jwtCfg.issuer, audience: jwtCfg.audience }).catch(() => {
+      throw new UnauthorizedException('Invalid or expired access token');
+    })) as Record<string, unknown>;
+    const userId = String(claims.sub ?? '');
+    if (!userId) throw new UnauthorizedException('Token has no subject');
+    return {
+      requestId,
+      clientId: client.id,
+      clientSlug: client.slug,
+      clientName: client.name,
+      userId,
+      userEmail: typeof claims.email === 'string' ? claims.email : undefined,
+      userJwt: token,
+      userClaims: claims,
+      permissions: this.permissionsFromClaims(client, claims),
+      authMethod: 'jwt',
+    };
+  }
+
   private async fromJwt(req: Request, token: string, requestId: string): Promise<RequestContext> {
+    const explicitClient = header(req, 'x-client-id');
+    if (explicitClient) {
+      const client = await this.clients.find(explicitClient);
+      if (client && client.status === 'active' && client.config.jwt && (client.config.jwt.secretEnv || client.config.jwt.jwksUrl)) {
+        return this.fromClientJwt(client, token, requestId);
+      }
+    }
     const { supabaseJwtSecret, supabaseJwksUrl, supabaseIssuer } = this.config.auth;
     if (!supabaseJwtSecret && !supabaseJwksUrl) {
       throw new UnauthorizedException('JWT authentication is not configured (SUPABASE_JWT_SECRET / SUPABASE_JWKS_URL)');

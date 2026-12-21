@@ -53,6 +53,32 @@ run('ERP Personal AI API (e2e)', () => {
       expect(res.body.user.permissions).toContain('erp.production.read');
       expect(res.body.user.permissions).not.toContain('accounts.read');
     });
+    it("accepts tokens from a client's own identity provider (embedded UI) without an API key", async () => {
+      process.env.PORTAL_JWT_SECRET = 'portal-jwt-secret-for-e2e-at-least-32-chars';
+      await http()
+        .post('/api/admin/clients')
+        .set('x-admin-key', process.env.ADMIN_API_KEY!)
+        .send({ slug: 'portal', name: 'Portal Co', config: { jwt: { secretEnv: 'PORTAL_JWT_SECRET', roleClaim: 'app_metadata.role' } } })
+        .expect(201);
+      const sign = (secret: string) =>
+        new SignJWT({ email: 'emp@portal.example', app_metadata: { role: 'production' } })
+          .setProtectedHeader({ alg: 'HS256' })
+          .setSubject('emp-42')
+          .setExpirationTime('1h')
+          .sign(new TextEncoder().encode(secret));
+      const res = await http()
+        .get('/api/ai/status')
+        .set('Authorization', `Bearer ${await sign(process.env.PORTAL_JWT_SECRET)}`)
+        .set('x-client-id', 'portal')
+        .expect(200);
+      expect(res.body.client.slug).toBe('portal');
+      expect(res.body.user).toMatchObject({ id: 'emp-42', authMethod: 'jwt' });
+      expect(res.body.user.permissions).toContain('erp.production.read');
+      expect(res.body.user.permissions).not.toContain('crm.sales.read');
+      // Wrong signature, or the same token presented for another client, is rejected.
+      await http().get('/api/ai/status').set('Authorization', `Bearer ${await sign('x'.repeat(40))}`).set('x-client-id', 'portal').expect(401);
+      await http().get('/api/ai/status').set('Authorization', `Bearer ${await sign(process.env.PORTAL_JWT_SECRET)}`).set('x-client-id', 'demo').expect(401);
+    });
   });
 
   describe('status', () => {
