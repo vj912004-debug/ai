@@ -1,0 +1,13 @@
+# Demo/testing only: loads the FICTIONAL sample ERP and registers the "demo" client.
+# Never use in production.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+services:
+  backend:
+    environment:
+      NODE_ENV: development
+      DEPLOYMENT_MODE: development
+      AUTH_MODE: dev  # no login: every visitor is a full-access demo user
+      DEV_CLIENT_SLUG: demo
+      SEED_SAMPLE_DATA: "true"
+      BOOTSTRAP_CLIENT_FILE: /app/database/clients/demo.client.json
+      DEMO_ERP_DATABASE_URL: postgresql://erp_ai_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-erp_ai}
