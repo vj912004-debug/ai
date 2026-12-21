@@ -1,0 +1,25 @@
+# Development database only (PostgreSQL 16 + pgvector) on 127.0.0.1:5432.
+#   docker compose -f docker-compose.db.yml up -d      (or: npm run db:up)
+# Matches the defaults in .env.example. Not for production.
+name: erp-personal-ai-dev
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: erp_ai
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEV_DB_PASSWORD:-postgres}
+      APP_DB_PASSWORD: ${DEV_APP_DB_PASSWORD:-erp_ai_app_dev}
+    ports:
+      - "127.0.0.1:${DEV_DB_PORT:-5432}:5432"
+    volumes:
+      - dev-db-data:/var/lib/postgresql/data
+      - ./database/docker:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d erp_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  dev-db-data:

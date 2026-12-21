@@ -1,0 +1,45 @@
+<!doctype html>
+<!--
+  Example host page: embeds the ERP Personal AI UI inside a client portal.
+  Serve this file from the portal origin (listed in VITE_EMBED_ALLOWED_ORIGINS and FRAME_ANCESTORS).
+  Replace getCurrentUserAccessToken() with the portal's real session token (e.g. supabase.auth.getSession()).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Portal - AI assistant</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; }
+      header { padding: 12px 20px; background: #0f172a; color: #fff; }
+      iframe { display: block; width: 100%; height: calc(100vh - 48px); border: 0; }
+    </style>
+  </head>
+  <body>
+    <header>ACME Portal · Assistant</header>
+    <iframe id="erp-ai" title="AI assistant" src="http://localhost:8080/?embed=1&client=acme" allow="clipboard-write"></iframe>
+    <script>
+      const AI_ORIGIN = 'http://localhost:8080';
+      const CLIENT = 'acme';
+      const frame = document.getElementById('erp-ai');
+
+      async function getCurrentUserAccessToken() {
+        // e.g. const { data } = await supabase.auth.getSession(); return data.session.access_token;
+        return window.portalSession?.accessToken;
+      }
+
+      async function sendAuth() {
+        const accessToken = await getCurrentUserAccessToken();
+        if (!accessToken) return;
+        // Exact target origin: the token is never sent anywhere else, and never put in a URL.
+        frame.contentWindow.postMessage({ type: 'erp-ai:auth', accessToken, clientId: CLIENT }, AI_ORIGIN);
+      }
+
+      window.addEventListener('message', (event) => {
+        if (event.origin === AI_ORIGIN && event.data?.type === 'erp-ai:ready') sendAuth();
+      });
+      // Re-send after the portal refreshes its token (Supabase: onAuthStateChange 'TOKEN_REFRESHED').
+      setInterval(sendAuth, 10 * 60 * 1000);
+    </script>
+  </body>
+</html>

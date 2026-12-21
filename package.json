@@ -7,7 +7,7 @@
     "setup": "npm --prefix backend ci && npm --prefix frontend ci",
     "dev": "node scripts/dev.mjs",
     "dev:mock": "node scripts/dev.mjs --mock",
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose -f docker-compose.db.yml up -d",
     "db:migrate": "npm --prefix backend run db:migrate",
     "db:seed": "npm --prefix backend run db:seed",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
