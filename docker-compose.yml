@@ -1,0 +1,129 @@
+# ERP Personal AI: complete self-hosted stack (client-local server or cloud VM).
+#
+#   cp deploy/production.env.example .env   # then fill in every REQUIRED value
+#   docker compose up -d --build
+#   open http://localhost:8080
+#
+# Overrides:
+#   docker-compose.gpu.yml   NVIDIA GPU for Ollama
+#   docker-compose.cloud.yml HTTPS with automatic certificates (Caddy)
+#   docker-compose.dev.yml   loads the fictional sample ERP for demos/testing
+#
+# Ollama has NO published port: it is reachable only by the backend on the
+# private compose network, never from the internet.
+
+name: erp-personal-ai
+
+x-ollama-env: &ollama-env
+  OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:7b}
+  OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-erp_ai}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./database/docker:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-2}
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    networks: [backend]
+
+  # One-shot job: downloads the models into the ollama volume (only the first time).
+  ollama-init:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      <<: *ollama-env
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "ollama pull \"$$OLLAMA_CHAT_MODEL\" && ollama pull \"$$OLLAMA_EMBEDDING_MODEL\""]
+    restart: "no"
+    networks: [backend]
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    # Everything in .env is passed through (client connection variables, AI tuning,
+    # auth secrets). The values below are container-specific and always win.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *ollama-env
+      NODE_ENV: ${NODE_ENV:-production}
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-client_local}
+      PORT: "3000"
+      HOST: 0.0.0.0
+      STORAGE_DIR: /app/storage
+      DATABASE_URL: postgresql://erp_ai_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-erp_ai}
+      DATABASE_ADMIN_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-erp_ai}
+      DATABASE_SSL: "false"
+      OLLAMA_BASE_URL: http://ollama:11434
+      AUTH_MODE: ${AUTH_MODE:-mixed}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?Set ADMIN_API_KEY in .env (24+ characters)}
+      DOWNLOAD_SIGNING_SECRET: ${DOWNLOAD_SIGNING_SECRET:?Set DOWNLOAD_SIGNING_SECRET in .env}
+      OCR_ENABLED: ${OCR_ENABLED:-false}
+    volumes:
+      - ai-storage:/app/storage
+      - ./database/clients:/app/database/clients:ro
+    networks: [backend, frontend]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+        VITE_EMBED_ALLOWED_ORIGINS: ${VITE_EMBED_ALLOWED_ORIGINS:-}
+        VITE_APP_NAME: ${VITE_APP_NAME:-ERP Personal AI}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:3000
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+      FRAME_ANCESTORS: ${FRAME_ANCESTORS:-}
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+    networks: [frontend]
+
+volumes:
+  db-data:
+  ollama-models:
+  ai-storage:
+
+networks:
+  backend:
+  frontend:

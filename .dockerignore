@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/dev-dist
+**/coverage
+**/storage
+backend/storage-e2e
+.env
+.env.*
+!.env.example
+**/*.log
+.git
+tests

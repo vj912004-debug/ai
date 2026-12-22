@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+storage
+storage-e2e
+.env
+.env.*
+*.log

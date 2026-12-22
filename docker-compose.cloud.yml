@@ -1,0 +1,29 @@
+# Cloud / internet-facing deployment: HTTPS via Caddy with automatic certificates.
+#   DOMAIN=ai.example.com ACME_EMAIL=ops@example.com \
+#   docker compose -f docker-compose.yml -f docker-compose.cloud.yml up -d --build
+# Only ports 80/443 (Caddy) are public; the app, database and Ollama stay private.
+services:
+  frontend:
+    ports: !reset []
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [frontend]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN (e.g. ai.example.com)}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [frontend]
+  backend:
+    environment:
+      DEPLOYMENT_MODE: cloud
+volumes:
+  caddy-data:
+  caddy-config:

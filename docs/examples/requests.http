@@ -1,0 +1,78 @@
+### ERP Personal AI - example requests (VS Code REST Client / JetBrains HTTP client)
+@base = http://localhost:3000
+@key = erpai_replace_me
+
+### Status
+GET {{base}}/api/ai/status
+x-api-key: {{key}}
+
+### Chat (complete answer)
+POST {{base}}/api/ai/chat
+x-api-key: {{key}}
+Content-Type: application/json
+
+{ "message": "Compare this month's production with last month" }
+
+### Chat as a specific portal user with a role (server-to-server)
+POST {{base}}/api/ai/chat
+x-api-key: {{key}}
+x-user-id: emp-1042
+x-user-roles: production
+Content-Type: application/json
+
+{ "message": "Show today's pending processing sheets" }
+
+### Chat (streaming)
+POST {{base}}/api/ai/chat/stream
+x-api-key: {{key}}
+Content-Type: application/json
+
+{ "message": "Which customers have outstanding payments?" }
+
+### Conversations
+GET {{base}}/api/ai/conversations?limit=20
+x-api-key: {{key}}
+
+### Upload a document
+POST {{base}}/api/ai/documents
+x-api-key: {{key}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="sample-stock.csv"
+Content-Type: text/csv
+
+< ../../tests/fixtures/sample-stock.csv
+--boundary
+Content-Disposition: form-data; name="category"
+
+stock
+--boundary--
+
+### Ask the documents
+POST {{base}}/api/ai/documents/query
+x-api-key: {{key}}
+Content-Type: application/json
+
+{ "question": "What happens when a critical dimension is out of tolerance?" }
+
+### Generate an Excel report
+POST {{base}}/api/ai/reports
+x-api-key: {{key}}
+Content-Type: application/json
+
+{ "type": "outstanding_payments", "format": "xlsx" }
+
+### Propose a data change (goes to the approval queue, never executed by the AI)
+POST {{base}}/api/ai/actions
+x-api-key: {{key}}
+Content-Type: application/json
+
+{ "actionType": "update_po_expected_date", "description": "Move PO-0027 expected date to 2026-12-28", "payload": { "po_no": "PO-0027", "expected_date": "2026-12-28" } }
+
+### Admin: create a client
+POST {{base}}/api/admin/clients
+x-admin-key: replace-with-ADMIN_API_KEY
+Content-Type: application/json
+
+{ "slug": "acme", "name": "ACME Industries", "config": { "currency": "INR", "timezone": "Asia/Kolkata" } }
