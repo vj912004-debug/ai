@@ -307,9 +307,7 @@ per-row field masking.
 
 ## Known limitations
 
-- **SheetJS version.** npm only publishes SheetJS 0.18.5, which has known advisories for parsing untrusted files. The maintainers publish fixed builds on their CDN. For production, install the current build:
-  `npm --prefix backend install https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`.
-  The engine also limits upload size and type and parses files server-side in a container without network access to the ERP.
+- **SheetJS source.** The backend uses the official SheetJS build `xlsx-0.20.3` from `cdn.sheetjs.com`, because npm only publishes the older 0.18.5, which has known advisories. `npm ci` therefore needs access to `cdn.sheetjs.com` as well as the npm registry. If a build machine cannot reach it, the package is the only dependency to mirror.
 - **Scanned PDFs.** PDFs are read from their text layer. For scanned PDFs the upload reports a warning, and the pages should be uploaded as images (PNG/JPG/TIFF), which are OCR'd when `OCR_ENABLED=true`.
 - **OCR language data.** `tesseract.js` downloads its language data once on first use. For offline sites, set `OCR_LANG_PATH` to a folder with `eng.traineddata`.
 - **Model quality.** Small local models can misread a question. The intent router and tool results keep the *data* correct, but always check the sources and timestamps on important decisions.
